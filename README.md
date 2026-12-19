@@ -1,12 +1,12 @@
 # DATA304 · Product retrieval from five reviews
 
-The task is to return ten distinct products from a 50,000-item catalog for each of 19,858 queries. The original submission scored **0.86332** on the Kaggle public leaderboard. The cached run reproduces that file byte for byte. The raw build checks its output against the same digest. Test labels are unavailable locally.
+The task is to return ten distinct products from a 50,000-item catalog for each of 19,858 queries. The original submission scored **0.86332** on the Kaggle public leaderboard. A rebuild from the original JSON files and a separate cached run both matched the submitted CSV byte for byte. Test labels are unavailable locally.
 
 ## Rebuild from the original data
 
 The default command regenerates the search results, pairwise features and all fitted models. It requires **three original JSON files and three public pretrained checkpoints**. No saved predictions, previous experiments or manually edited paths are required. The checkpoints are downloaded by revision when missing. [Model sources and development notes](DEVELOPMENT.md) describe their roles.
 
-Use Python 3.12, Bash and a CUDA-capable NVIDIA GPU. The reference machine runs Windows with Git Bash, Python 3.12.13, PyTorch 2.11.0 with CUDA 13.0 and a 16 GB RTX 5070 Ti. Allow several hours for the GPU stages and keep enough space for models, checkpoints and feature arrays. Small numerical differences across GPU architectures or library versions may affect ranks near the cutoff.
+Use Python 3.12, Bash and a CUDA-capable NVIDIA GPU. The reference machine runs Windows with Git Bash, Python 3.12.13, PyTorch 2.11.0 with CUDA 13.0 and a 16 GB RTX 5070 Ti. Allow several hours and run one GPU job at a time. The reference rebuild took about 3 hours 9 minutes, including concurrent experiments and a rerun of the context feature stage. Reserve space for models, checkpoints and feature arrays. Small numerical differences across GPU architectures or library versions may affect ranks near the cutoff.
 
 1. At the repository root create the `data` directory with `mkdir -p data`.
 2. Extract `catalog.json`, `train_gold.json` and `test_queries.json` from the course dataset provided on the LMS into `data/`. Do not rewrite or reorder them. The category paths are included in the training data.
@@ -62,6 +62,8 @@ Exposure depends on the full set of supplied queries. Processing a subset or cha
 - `negatives.npz` keeps the first 18 eligible training neighbors in each of three mining rounds. The four sampling bands end at ranks 2, 6, 12 and 18.
 - `fit_*.npz` and `predict_*.npz` store 181 catalog comparison features, one dense score and 69 history features per valid candidate. Training uses blocks of 500 queries and prediction uses up to 320.
 - `alignment.json` contains SHA-256 hashes of the padded candidate index matrices. The final catalog tensor has 222 columns, with columns 103 and 221 disabled. The history tensor has 70 columns after adding the newly trained classifier. Padding uses product index -1. The archive contains no final top-ten predictions or final ranker weights.
+
+The reference comparison found 40 differing floating-point entries across two MiniLM score columns in five local training blocks. The largest absolute difference was 0.0125. All test blocks, local hit counts and the final CSV matched. The raw run checks its own archive digest. Only cached mode requires the specific archived digest in checksums.json. The reference build started before the module consolidation. The updated storage code was checked on all 79 feature blocks.
 
 ## Which products train each model?
 
