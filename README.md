@@ -75,3 +75,22 @@ The rotations reuse the same 2,000 products. The history ablation retains the ca
 
 - `output_raw/submission.csv` must have 19,858 data rows and 11 columns. Each row begins with the original query ID followed by ten distinct catalog IDs. The reference SHA-256 is `a3efd467906b5e9f688ca92743a1ab50b782fa130ae9a43f9aafa26a244359cc`.
 - `output_raw/validation.json` records the verified local hit counts, recall and CSV digest. If the digest or hit counts differ, the run exits with an error. Inspect `prediction.tmp` and `failed_validation.json` in the output folder. A failed check preserves any previous verified CSV and validation report.
+
+## Reproduce the three report baselines
+
+Run each [comparison](src/build/compare.py) from the repository root after the raw build, in the same environment. The first two methods read the original JSON files. The dense method also needs the frozen Contriever checkpoint. The LTR method reuses the query and document vectors trained by the contrastive stage. None of these commands writes to the final prediction directory or uploads a submission.
+
+```bash
+export CUBLAS_WORKSPACE_CONFIG=:4096:8 TOKENIZERS_PARALLELISM=false
+python src/build/compare.py bm25
+python src/build/compare.py dense
+python src/build/compare.py tuned
+```
+
+| Method | Five-review hits / 2,000 | Mixed hits / 6,000 | Kaggle public Recall@10 |
+| --- | ---: | ---: | ---: |
+| Word BM25 | 357 | 1,007 | 0.19055 |
+| Frozen Contriever | 806 | 2,076 | 0.42793 |
+| Fine-tuned dense LTR | 1,230 | 3,101 | 0.65213 |
+
+Each comparison checks both local hit counts and the exact CSV digest before saving its own submission.csv under output/bm25, output/dense or output/tuned. The public scores are recorded observations from Kaggle. Local verification uses no hidden test labels.

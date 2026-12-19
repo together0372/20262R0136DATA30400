@@ -22,7 +22,6 @@ from transformers import AutoModel, AutoTokenizer
 MODEL = "facebook/contriever-msmarco"
 REV = "abe8c1493371369031bcb1e02acb754cf4e162fa"
 ROOT = Path("work/contrastive")
-ROOT.mkdir(parents=True, exist_ok=True)
 EPOCHS = 5
 N = 2000
 GPU = "cuda"
@@ -41,7 +40,7 @@ def clean(s):
     return " ".join(re.sub(r"<[^>]*>", " ", html.unescape(s or "")).split())
 
 
-def read(data):
+def read(data, record):
     inputs = {}
 
     def get(key):
@@ -62,10 +61,12 @@ def read(data):
     assert not np.intersect1d(y[:N], y[N:]).size
     rows = [train[i] for i in pos] + test
     assert all(len(r["reviews"]) == 5 for r in rows)
-    f = ROOT / "inputs.json"
-    if f.exists():
-        assert inputs == json.loads(f.read_bytes())
-    f.write_text(json.dumps(inputs, indent=2))
+    if record:
+        ROOT.mkdir(parents=True, exist_ok=True)
+        f = ROOT / "inputs.json"
+        if f.exists():
+            assert inputs == json.loads(f.read_bytes())
+        f.write_text(json.dumps(inputs, indent=2))
     return cat, rows, y
 
 
@@ -94,8 +95,8 @@ def join(row, which):
     return [101] + [t for i in which for t in [*row[i], 102]]
 
 
-def prepare(data, tok):
-    cat, rows, y = read(data)
+def prepare(data, tok, record=True):
+    cat, rows, y = read(data, record)
     assert tok.cls_token_id == 101 and tok.sep_token_id == 102 and tok.pad_token_id == 0
     docs = [
         ". ".join(
@@ -107,7 +108,8 @@ def prepare(data, tok):
     tokens = encode_text(tok, [clean(v["text"]) for q in rows for v in q["reviews"]], 384)
     rv = [a if len(a) <= 60 else a[:40] + a[-20:] for a in tokens]
     q = [rv[i : i + 5] for i in range(0, len(rv), 5)]
-    np.savez(ROOT / "ids.npz", y=y)
+    if record:
+        np.savez(ROOT / "ids.npz", y=y)
     return d, q, y
 
 
