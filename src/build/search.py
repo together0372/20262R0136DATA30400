@@ -38,6 +38,14 @@ def main(group):
         pool = candidates([load_ranking(d / (key + ".npz")) for key in RUNS[:10]])
         rank, features = context_search(model, z, pool, rep)
         save_ranking(d / "context.npz", rank)
+        if test:
+            # Ranking uses input order. Pair features use the same held-out-first
+            # order as the category model. GPU reductions depend on row order.
+            ordered = [*views["replay"], *fit]
+            rows = emb[[ids[r.id] for r in ordered]]
+            pairs = CatalogSearch(body, name, rows, [r.target for r in ordered], "cuda")
+            pairs.adapter = model.adapter.detach()
+            _, features = context_search(pairs, z, pool, representation(pairs))
         np.save(d / "context.npy", features)
         np.savez(d / "source.npz", pool=pool, ids=[r.id for r in q])
         print("Candidates", k, pool.shape, flush=True)
