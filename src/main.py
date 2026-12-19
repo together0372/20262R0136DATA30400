@@ -108,14 +108,18 @@ def export(out, ids, items, final, counts):
         )
     }
     metrics["sha256"] = digest
-    (out / "validation.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf8")
-    if digest != EXPECTED:
-        raise ValueError(f"CSV differs from reference. Inspect {tmp}")
+    # Leave the last verified CSV and its metrics together on a failed rerun.
+    report = json.dumps(metrics, indent=2) + "\n"
+    if digest != EXPECTED or counts != [1568, 4467, 1503]:
+        (out / "failed_validation.json").write_text(report, encoding="utf8")
+        reason = "CSV digest" if digest != EXPECTED else "Validation counts"
+        raise ValueError(f"{reason} mismatch. Inspect {tmp}")
     if path.exists() and path.read_bytes() != tmp.read_bytes():
         raise FileExistsError(path)
     tmp.replace(path)
-    if counts != [1568, 4467, 1503]:
-        raise ValueError("Validation counts differ from reference")
+    pending = out / "validation.tmp"
+    pending.write_text(report, encoding="utf8")
+    pending.replace(out / "validation.json")
 
 
 def main():

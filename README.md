@@ -74,4 +74,4 @@ Exposure depends on the full set of supplied queries. Processing a subset or cha
 The rotations reuse the same 2,000 products. The history ablation retains the catalog features and candidate pool. These diagnostic scores do not estimate the private leaderboard score.
 
 - `output_raw/submission.csv` must have 19,858 data rows and 11 columns. Each row begins with the original query ID followed by ten distinct catalog IDs. The reference SHA-256 is `a3efd467906b5e9f688ca92743a1ab50b782fa130ae9a43f9aafa26a244359cc`.
-- `output_raw/validation.json` records the local hit counts, recall and CSV digest. A mismatch ends the run with a nonzero exit status. A mismatching CSV is retained as `output_raw/prediction.tmp` for inspection.
+- `output_raw/validation.json` records the verified local hit counts, recall and CSV digest. If the digest or hit counts differ, the run exits with an error. Inspect `prediction.tmp` and `failed_validation.json` in the output folder. A failed check preserves any previous verified CSV and validation report.
