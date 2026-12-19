@@ -63,7 +63,23 @@ Exposure depends on the full set of supplied queries. Processing a subset or cha
 - `fit_*.npz` and `predict_*.npz` store 181 catalog comparison features, one dense score and 69 history features per valid candidate. Training uses blocks of 500 queries and prediction uses up to 320.
 - `alignment.json` contains SHA-256 hashes of the padded candidate index matrices. The final catalog tensor has 222 columns, with columns 103 and 221 disabled. The history tensor has 70 columns after adding the newly trained classifier. Padding uses product index -1. The archive contains no final top-ten predictions or final ranker weights.
 
+## Which products train each model?
+
+The first split uses seed 42 and holds out 2,000 products. Within those products the seed-2026 permutation selects 500 for the audit and 1,500 for development. Each development product receives an out-of-fold prediction. The full query and three mixed queries for the same product always share a fold.
+
+| Stage | Local scores | Test prediction |
+| --- | --- | --- |
+| Single dense LTR | Fit on 18,000. Select the epoch maximizing hits at 10 plus half the hits at 100 on 1,500 development products. | Keep epoch five from the same fit. |
+| Initial, hard-negative and five-review encoders | Fit on 18,000. | Refit on 20,000. |
+| Catalog adapter and main MiniLM | Fit on 18,000. | Refit on 20,000. |
+| Boundary MiniLM | Use 18,000 for both training objectives. | Keep the same checkpoint. |
+| Listwise ranker | Five folds train on 1,200 and predict 300 each. One fit on all 1,500 predicts the 500 audit products. | Reuse the 1,500-product fit and calibration. |
+
+The 500 audit products do not choose the LTR epoch or train the final listwise weights. Earlier system comparisons included the audit counts, so the local results are development diagnostics. Mixed queries expose the two remaining reviews for half the targets in each rotation. Full queries use all five reviews and have no direct target history.
+
 ## Checks and expected outputs
+
+Run `python -m unittest discover -s tests -v` for the synthetic tests. They cover input alignment, incomplete model snapshots, valid output retention and the product partitions. They need the installed dependencies but use no course data or checkpoint downloads.
 
 | Local evaluation | Hits | Recall@10 |
 | --- | ---: | ---: |

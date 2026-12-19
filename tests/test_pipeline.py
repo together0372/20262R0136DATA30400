@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import data
 import main
 import rebuild
+import ranking
 
 
 class CandidateStorageTests(unittest.TestCase):
@@ -120,3 +121,33 @@ class CheckpointTests(unittest.TestCase):
         (self.path / "tokenizer").touch()
         with self.assertRaisesRegex(FileNotFoundError, "tokenizer"):
             rebuild.checkpoint(*self.args)
+
+
+class ProductPartitionTests(unittest.TestCase):
+    def test_every_view_of_a_product_is_held_out_together(self):
+        splits = ranking.splits()
+        self.assertEqual(len(splits), 6)
+        dev, audit = splits[-1]
+        self.assertEqual((len(dev), len(audit)), (1500, 500))
+        self.assertEqual(set(dev) | set(audit), set(range(2000)))
+        rows = []
+        for num, (train, held) in enumerate(splits):
+            self.assertFalse(set(train) & set(held))
+            if num < 5:
+                self.assertEqual((len(train), len(held)), (1200, 300))
+                self.assertEqual(set(train) | set(held), set(dev))
+            rows.extend(np.r_[held, ranking.mixed(held)])
+            nested = list(ranking.nested_splits([(train, held)]))
+            self.assertEqual(len(nested), 3)
+            self.assertCountEqual(np.concatenate([p for _, p in nested]), train)
+            for sub, part in nested:
+                self.assertFalse(set(sub) & set(part))
+                self.assertEqual(set(sub) | set(part), set(train))
+        self.assertCountEqual(rows, range(8000))
+
+    def test_padding_is_ignored_and_ties_keep_candidate_order(self):
+        p = np.array([[13, -1, 1, 3]])
+        scores = np.array([[0.5, 12, 0.5, 1.0]])
+        np.testing.assert_array_equal(ranking.apply(p, scores, 3), [[3, 13, 1]])
+        known = np.array([[True, False, False, False]])
+        np.testing.assert_allclose(ranking.history_fraction(p, known), [[1 / 3]])
