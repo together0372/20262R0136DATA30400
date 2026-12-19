@@ -61,9 +61,34 @@ def checksum(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def prepare_weights():
+def missing_files(folder, files):
+    return [
+        name
+        for name in files
+        if not (folder / name).is_file() or not (folder / name).stat().st_size
+    ]
+
+
+def checkpoint(model, revision, files):
+    """A cached snapshot can contain just the weight file and no tokenizer."""
     from huggingface_hub import snapshot_download
 
+    args = dict(repo_id=model, revision=revision, allow_patterns=files)
+    try:
+        folder = Path(snapshot_download(**args, local_files_only=True))
+    except (FileNotFoundError, OSError):
+        folder = None
+    if folder is None or missing_files(folder, files):
+        folder = Path(snapshot_download(**args))
+    missing = missing_files(folder, files)
+    if missing:
+        raise FileNotFoundError(
+            f"Incomplete checkpoint for {model} at {revision}: {', '.join(missing)}"
+        )
+    return folder
+
+
+def prepare_weights():
     for model, (revision, weight) in SOURCES.items():
         files = [
             "config.json",
@@ -74,22 +99,12 @@ def prepare_weights():
             weight,
         ]
         e5 = Path("models/e5-large-v2") if model.startswith("intfloat/") else None
-        if e5 and all((e5 / f).is_file() for f in files):
-            folder = e5
-        else:
-            kwargs = dict(repo_id=model, revision=revision, allow_patterns=files)
-            try:
-                folder = Path(snapshot_download(**kwargs, local_files_only=True))
-                if not (folder / weight).exists():
-                    raise FileNotFoundError(weight)
-            except (FileNotFoundError, OSError):
-                folder = Path(snapshot_download(**kwargs))
+        if not e5 or missing_files(e5, files):
+            folder = checkpoint(model, revision, files)
             if e5:
                 e5.mkdir(parents=True, exist_ok=True)
                 for f in files:
                     shutil.copyfile(folder / f, e5 / f)
-        if not (folder / weight).is_file():
-            raise FileNotFoundError(f"Missing {model} weights for {revision}")
         if (
             e5
             and checksum(e5 / weight)

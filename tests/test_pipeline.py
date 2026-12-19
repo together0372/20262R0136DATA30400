@@ -13,6 +13,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import data
 import main
+import rebuild
 
 
 class CandidateStorageTests(unittest.TestCase):
@@ -85,3 +86,37 @@ class ExportTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             main.export(self.out, self.ids, self.items, self.rows, self.counts)
         self.assertEqual(target.read_bytes(), b"previous submission")
+
+
+class CheckpointTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.path = Path(temp.name)
+        self.args = ("example", "revision", ["weights", "tokenizer"])
+        (self.path / "weights").write_bytes(b"model")
+        self.download = self.enterContext(
+            patch("huggingface_hub.snapshot_download", return_value=str(self.path))
+        )
+
+    def test_complete_snapshot_stays_offline(self):
+        (self.path / "tokenizer").write_bytes(b"tokens")
+        self.assertEqual(rebuild.checkpoint(*self.args), self.path)
+        self.download.assert_called_once()
+        self.assertTrue(self.download.call_args.kwargs["local_files_only"])
+
+    def test_partial_snapshot_retries_at_the_same_revision(self):
+        def download(**kwargs):
+            self.assertEqual(kwargs["revision"], "revision")
+            if not kwargs.get("local_files_only"):
+                (self.path / "tokenizer").write_bytes(b"tokens")
+            return str(self.path)
+
+        self.download.side_effect = download
+        self.assertEqual(rebuild.checkpoint(*self.args), self.path)
+        self.assertEqual(self.download.call_count, 2)
+
+    def test_empty_file_fails_before_training(self):
+        (self.path / "tokenizer").touch()
+        with self.assertRaisesRegex(FileNotFoundError, "tokenizer"):
+            rebuild.checkpoint(*self.args)
