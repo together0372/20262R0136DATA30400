@@ -29,7 +29,7 @@ STAGES = [
     ("search", "fit"),
     ("front", "train"),
     ("search", "train"),
-    ("representations", "data"),
+    ("embeddings", "e5"),
     ("negatives",),
     ("boundary",),
     ("categories",),
