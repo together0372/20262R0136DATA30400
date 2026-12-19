@@ -10,13 +10,13 @@ from contextlib import closing
 from pathlib import Path
 from time import perf_counter
 
+import numpy as np
+import torch
+
 import data
 import history
 import metadata
-import numpy as np
 import ranking
-import torch
-from compact import restore
 from retrieval import retrieve
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,7 +42,7 @@ def blocks(archive, view, ids, meta, measures, y, style_model, profiles, link_mo
         if hashlib.sha256(items.tobytes()).hexdigest() != archive.alignment[key]:
             raise ValueError(f"Candidate order differs in {key}")
         features = archive.arrays(key)
-        pair, dense, bank = restore(items, features)
+        pair, dense, bank = data.restore(items, features)
         x = np.zeros((*items.shape, 222), np.float32)
         h = np.zeros((*items.shape, 70), np.float32)
         t = np.zeros(items.shape, np.float32)

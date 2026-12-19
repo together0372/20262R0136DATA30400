@@ -1,4 +1,4 @@
-"""Read the task files and build product-disjoint splits."""
+"""Read the task files, split products and store candidate features."""
 
 import hashlib
 import html
@@ -116,3 +116,51 @@ def grouping(k):
     have = np.r_[np.sort(warm), np.arange(2000, 20000)]
     assert np.intersect1d(loc[:2000, :3], loc[have, 3:]).size == 0
     return loc[:2000, :3], loc[have, 3:], have
+
+
+# Empty cross-encoder slot and three unused attribute groups on this dataset.
+EMPTY_COLUMNS = (81, 115, 119, 121)
+ACTIVE = np.delete(np.arange(185), EMPTY_COLUMNS)
+
+
+def shortlist(p, y):
+    """Retain only the first 18 eligible IDs used by the four sampling bands."""
+    train = y[2000:]
+    assert len(p) == len(train)
+    valid = np.isin(p, train) & (p != train[:, None])
+    if valid.sum(1).min() < 18:
+        raise ValueError("A training query has too few negatives")
+    order = np.argsort(~valid, axis=1, kind="stable")[:, :18]
+    return np.take_along_axis(p, order, 1).astype(np.uint16)
+
+
+def encode(p, pair, dense, history):
+    valid = p >= 0
+    if np.any(pair[:, :, EMPTY_COLUMNS]):
+        raise ValueError("A reserved feature is nonzero")
+    if any(np.any(a[~valid]) for a in (pair, dense, history)):
+        raise ValueError("Nonzero features on a padding slot")
+    return dict(
+        pair=np.ascontiguousarray(pair[valid][:, ACTIVE]),
+        dense=dense[valid],
+        history=history[valid],
+    )
+
+
+def restore(p, z):
+    """Expand stored candidate rows after checking each block against the shortlist."""
+    valid = p >= 0
+    count = int(valid.sum())
+    shapes = {"pair": (count, len(ACTIVE)), "dense": (count,), "history": (count, 69)}
+    for name, expected in shapes.items():
+        if name not in z or z[name].shape != expected or z[name].dtype != np.float32:
+            raise ValueError(f"Invalid {name} block, expected float32 with shape {expected}")
+    pair = np.zeros((*p.shape, 185), np.float32)
+    dense = np.zeros(p.shape, np.float32)
+    history = np.zeros((*p.shape, 69), np.float32)
+    values = np.zeros((count, 185), np.float32)
+    values[:, ACTIVE] = z["pair"]
+    pair[valid] = values
+    dense[valid] = z["dense"]
+    history[valid] = z["history"]
+    return pair, dense, history

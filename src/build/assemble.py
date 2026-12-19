@@ -11,10 +11,11 @@ import numpy as np
 import torch
 from common import ROOT, RUNS, batches, pool, read
 from dense import seed_everything
+
 from retrieval import VIEWS, load_ranking
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
-from compact import encode, shortlist
+from data import encode, shortlist
 
 
 def enrich(k, x, p, s):

@@ -11,7 +11,36 @@ from unittest.mock import patch
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+import data
 import main
+
+
+class CandidateStorageTests(unittest.TestCase):
+    def setUp(self):
+        self.ids = np.array([[4, 9, -1], [2, -1, -1]])
+        pair = np.ones((2, 3, 185), np.float32)
+        pair[:, :, data.EMPTY_COLUMNS] = 0
+        dense = np.arange(6, dtype=np.float32).reshape(2, 3)
+        history = np.full((2, 3, 69), 3, np.float32)
+        self.features = (pair, dense, history)
+        for a in self.features:
+            a[self.ids < 0] = 0
+        self.packed = data.encode(self.ids, *self.features)
+
+    def test_round_trip_preserves_padding_and_empty_features(self):
+        result = data.restore(self.ids, self.packed)
+        for actual, expected in zip(result, self.features, strict=True):
+            np.testing.assert_array_equal(actual, expected, strict=True)
+
+    def test_single_row_cannot_broadcast_across_multiple_candidates(self):
+        for key, values in self.packed.items():
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, key):
+                data.restore(self.ids, {**self.packed, key: values[:1]})
+
+    def test_rejects_wrong_precision(self):
+        self.packed["history"] = self.packed["history"].astype(np.float16)
+        with self.assertRaisesRegex(ValueError, "history"):
+            data.restore(self.ids, self.packed)
 
 
 class ExportTests(unittest.TestCase):
