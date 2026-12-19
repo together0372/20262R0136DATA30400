@@ -21,10 +21,10 @@ WORK = Path("work")
 RAW = Path("data")
 STAGES = [
     ("lexical",),
-    ("field_runs",),
+    ("lexical", "fields"),
     ("contrastive", "data"),
     ("embeddings",),
-    ("history_runs",),
+    ("front", "history"),
     ("front", "fit"),
     ("search", "fit"),
     ("front", "train"),

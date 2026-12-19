@@ -1,9 +1,12 @@
 """Create the lexical retrieval runs and two types of training neighborhoods."""
 
+import sys
 from pathlib import Path
 
 import numpy as np
-from retrieval import BM25, dataset, save_ranking
+from common import DATA, ROOT, support_ranking
+
+from retrieval import BM25, dataset, history_for, save_ranking
 
 
 def main():
@@ -22,5 +25,20 @@ def main():
         np.save(Path("work", view, "lexical.npy"), default.rank(q, 20))
 
 
+def index_fields():
+    from adaptive import FieldSearch
+
+    cat, train, fit, views = dataset(DATA)
+    fields = FieldSearch(DATA, cat.ids)
+    for k, q in views.items():
+        print("Field and history search", k, flush=True)
+        save_ranking(ROOT / k / "field.npz", fields.search(q))
+        bank = history_for(k, train, fit, views)
+        save_ranking(ROOT / k / "words.npz", support_ranking(q, bank))
+
+
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["fields"]:
+        index_fields()
+    else:
+        main()

@@ -225,3 +225,12 @@ def dataset(data):
     for i in range(3):
         groups[f"r{i}"] = partition(fit, held, i)[0]
     return cat, train, fit, groups
+
+
+def history_for(view, train, fit, views):
+    """Keep both history indexes on the same disjoint review split."""
+    if view == "test":
+        return train
+    if view == "replay":
+        return fit
+    return partition(fit, views["replay"], int(view[-1]))[1]

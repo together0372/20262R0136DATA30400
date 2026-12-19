@@ -7,20 +7,23 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from common import DATA, ROOT
 from dense import Retriever, seed_everything
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
+from torch.nn import functional as F
+
 from retrieval import (
     SEED,
     Ranking,
     clean,
     dataset,
+    history_for,
     load_ranking,
     read_json,
     save_ranking,
 )
 from src.retrieval import combine
-from torch.nn import functional as F
 
 
 def compact_text(data, catalog):
@@ -241,7 +244,17 @@ def main(group):
         save_ranking(Path("work", v, "top.npz"), b)
 
 
-if __name__ == "__main__":
-    import sys
+def index_history():
+    cat, train, fit, views = dataset(DATA)
+    net = Retriever("cuda", 96, True)
+    for k, q in views.items():
+        bank = history_for(k, train, fit, views)
+        save_ranking(ROOT / k / "meaning.npz", review_bank(net, q, bank))
+        print("Encoded support", k, flush=True)
 
-    main(sys.argv[1])
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["history"]:
+        index_history()
+    else:
+        main(sys.argv[1])
