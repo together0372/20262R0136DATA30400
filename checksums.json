@@ -1,0 +1,6 @@
+{
+  "catalog.json": "8862de3da0ad211eae04beff4dfeecabbc4ba68a346e014b63670bb9362f440d",
+  "train_gold.json": "8802f520f524f430ab796fc15ab14bb6acc6f6d0c414573faf5258798df4c80c",
+  "test_queries.json": "3f175c4a9517df20b15547b04f5ac556ccee56c51862d0ebc0705477429d87a8",
+  "retrieval.zip": "abb861c649f9661d65170e96c49edc71ad8ca0ae1f070554c66e62e079d11ce6"
+}

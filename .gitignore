@@ -1,0 +1,15 @@
+/data/
+/output/
+/output_raw/
+/work/
+/models/
+/.venv/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+*.npz
+*.npy
+*.zip
+*.csv
+*.log
+.env
